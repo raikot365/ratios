@@ -2,6 +2,7 @@ import streamlit as st
 import yfinance as yf
 import pandas as pd
 import plotly.graph_objects as go
+import requests # 👈 Necesario para los encabezados de simulación de navegador
 
 def main():
     # Set wide professional layout
@@ -63,8 +64,12 @@ def main():
     # ==========================================
     @st.cache_data(ttl=3600)
     def fetch_financial_data(t_num, t_den, period_str):
-        df_num = yf.download(t_num, period=period_str, multi_level_index=False)['Close'].squeeze()
-        df_den = yf.download(t_den, period=period_str, multi_level_index=False)['Close'].squeeze()
+        # Creamos una sesión rápida con User-Agent para las descargas de históricos
+        session = requests.Session()
+        session.headers.update({'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'})
+        
+        df_num = yf.download(t_num, period=period_str, multi_level_index=False, session=session)['Close'].squeeze()
+        df_den = yf.download(t_den, period=period_str, multi_level_index=False, session=session)['Close'].squeeze()
         
         if isinstance(df_num, pd.DataFrame): df_num = df_num.iloc[:, 0]
         if isinstance(df_den, pd.DataFrame): df_den = df_den.iloc[:, 0]
@@ -76,8 +81,19 @@ def main():
     @st.cache_data(ttl=86400)  # Cache de fundamentales por 24hs
     def fetch_metadata(ticker_symbol):
         try:
-            t = yf.Ticker(ticker_symbol)
+            # 🔴 PARCHE ANTI-BLOQUEO: Obligamos a yfinance a usar credenciales de navegador real
+            session = requests.Session()
+            session.headers.update({
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+            })
+            
+            t = yf.Ticker(ticker_symbol, session=session)
             info = t.info
+            
+            # Si el servidor nos devuelve un diccionario vacío por soft-block, forzamos un error para ir al except
+            if not info or len(info) <= 2:
+                raise Exception("Yahoo devolvió info incompleta")
+
             return {
                 "Name": info.get("longName", ticker_symbol),
                 "Sector": info.get("sector", "N/A"),
