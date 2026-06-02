@@ -1,7 +1,7 @@
 [project]
 name = "ratios"
 version = "0.1.0"
-description = "Add your description here"
+description = "Comparativa de Ratios"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
